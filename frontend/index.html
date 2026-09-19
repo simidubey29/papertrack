@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PaperTrack - Institutional Document & Certificate Vault</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/fontawesome/6.4.0/css/all.min.css" integrity="sha512-iecdLmaskl7CVkqkXNQ/ZH/XLlvWZOJyj7Yy7tcenmpD1ypASozpmT/E0iPtmFIB46ZmdtAc9eNBvH0H/ZpiBw==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .doc-card {
+      transition: all 0.2s ease-in-out;
+    }
+    .doc-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+    }
+    .toast-enter {
+      animation: slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes slideInRight {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white">
+
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+  <header class="bg-slate-800/80 backdrop-blur-md border-b border-slate-700/80 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row justify-between items-center gap-4">
+      
+      <div class="flex items-center space-x-3 w-full sm:w-auto justify-between sm:justify-start">
+        <div class="flex items-center space-x-3">
+          <div class="h-10 w-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-400 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20 font-bold text-xl">
+            <i class="fa-solid fa-vault"></i>
+          </div>
+          <div>
+            <h1 class="font-extrabold text-lg text-white tracking-tight flex items-center gap-2">
+              PaperTrack <span class="bg-indigo-500/10 text-indigo-400 text-xs px-2 py-0.5 rounded-md border border-indigo-500/20 font-semibold">Institutional Vault</span>
+            </h1>
+            <p class="text-xs text-slate-400">Institutional Document & Certificate Indexer</p>
+          </div>
+        </div>
+
+        <button onclick="toggleQuickDrawer()" class="sm:hidden text-indigo-400 hover:text-indigo-300 p-2 bg-slate-700/50 rounded-lg border border-slate-600">
+          <i class="fa-solid fa-bolt text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center space-x-2.5 w-full sm:w-auto justify-end overflow-x-auto pb-1 sm:pb-0">
+        <button onclick="toggleQuickDrawer()" class="hidden sm:flex items-center gap-2 bg-indigo-950/60 hover:bg-indigo-900/80 text-indigo-300 border border-indigo-500/30 px-3.5 py-2 rounded-lg text-xs font-semibold transition">
+          <i class="fa-solid fa-bolt text-amber-400"></i> Quick Copy Drawer
+        </button>
+        <button onclick="populateSampleData()" class="flex items-center gap-1.5 bg-slate-700/60 hover:bg-slate-700 text-slate-300 border border-slate-600/80 px-3 py-2 rounded-lg text-xs font-medium transition" title="Load realistic sample data">
+          <i class="fa-solid fa-wand-magic-sparkles text-indigo-400"></i> <span class="hidden sm:inline">Demo Data</span>
+        </button>
+        <button onclick="openModal('addDocModal')" class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-xs font-bold transition shadow-lg shadow-indigo-600/30">
+          <i class="fa-solid fa-plus text-xs"></i> Add Document
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      
+      <!-- Total Documents -->
+      <div class="bg-slate-800/60 border border-slate-700/60 p-4 rounded-xl flex items-center justify-between">
+        <div>
+          <p class="text-xs uppercase font-bold text-slate-400 tracking-wider">Total Vault Records</p>
+          <h3 id="statTotalDocs" class="text-2xl font-black text-white mt-1">0</h3>
+          <p class="text-xs text-slate-400 mt-1"><span id="statCategoriesCount">0</span> Categories Active</p>
+        </div>
+        <div class="h-12 w-12 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-folder-open"></i>
+        </div>
+      </div>
+
+      <!-- Verified Count -->
+      <div class="bg-slate-800/60 border border-slate-700/60 p-4 rounded-xl flex items-center justify-between">
+        <div>
+          <p class="text-xs uppercase font-bold text-slate-400 tracking-wider">Verified Documents</p>
+          <h3 id="statVerifiedDocs" class="text-2xl font-black text-emerald-400 mt-1">0</h3>
+          <p class="text-xs text-slate-400 mt-1">Ready for Applications</p>
+        </div>
+        <div class="h-12 w-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-circle-check"></i>
+        </div>
+      </div>
+
+      <!-- Pending Verification -->
+      <div class="bg-slate-800/60 border border-slate-700/60 p-4 rounded-xl flex items-center justify-between">
+        <div>
+          <p class="text-xs uppercase font-bold text-slate-400 tracking-wider">Pending Action</p>
+          <h3 id="statPendingDocs" class="text-2xl font-black text-amber-400 mt-1">0</h3>
+          <p class="text-xs text-slate-400 mt-1"><span id="statUpdateDocs">0</span> Needs Update</p>
+        </div>
+        <div class="h-12 w-12 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+        </div>
+      </div>
+
+      <!-- Application Readiness Meter -->
+      <div class="bg-slate-800/60 border border-slate-700/60 p-4 rounded-xl flex flex-col justify-between">
+        <div class="flex justify-between items-center">
+          <p class="text-xs uppercase font-bold text-slate-400 tracking-wider">Application Readiness</p>
+          <span id="readinessPercentage" class="text-xs font-bold text-indigo-400 font-mono">0%</span>
+        </div>
+        <div class="my-2">
+          <div class="w-full bg-slate-700/80 rounded-full h-2.5 overflow-hidden">
+            <div id="readinessBar" class="bg-gradient-to-r from-indigo-500 to-emerald-400 h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+        <p id="readinessSub" class="text-[11px] text-slate-400">Upload primary marksheets & IDs</p>
+      </div>
+
+    </div>
+
+    <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-4 space-y-3 sm:space-y-0 sm:flex sm:items-center sm:justify-between gap-4">
+      
+      <!-- Search Input -->
+      <div class="relative flex-grow max-w-md">
+        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+        <input type="text" id="searchInput" oninput="applyFilters()" placeholder="Search roll no, board, degree, or certificate..." class="w-full bg-slate-900 border border-slate-700 rounded-lg pl-9 pr-4 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition">
+      </div>
+
+      <!-- Filters -->
+      <div class="flex flex-wrap items-center gap-2">
+        
+        <!-- Category Filter -->
+        <select id="filterCategory" onchange="applyFilters()" class="bg-slate-900 border border-slate-700 text-slate-300 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-indigo-500">
+          <option value="ALL">All Categories</option>
+          <option value="Secondary Education (10th)">10th / Secondary</option>
+          <option value="Higher Secondary (12th)">12th / Higher Sec</option>
+          <option value="University / Degree">University / Degree</option>
+          <option value="Certifications">Certifications</option>
+          <option value="Identity & Official">Identity & Official</option>
+          <option value="Other">Other Documents</option>
+        </select>
+
+        <!-- Status Filter -->
+        <select id="filterStatus" onchange="applyFilters()" class="bg-slate-900 border border-slate-700 text-slate-300 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-indigo-500">
+          <option value="ALL">All Statuses</option>
+          <option value="Verified">Verified Only</option>
+          <option value="Pending Verification">Pending Verification</option>
+          <option value="Update Needed">Update Needed</option>
+        </select>
+
+        <!-- Backup & Restore Data Options -->
+        <button onclick="exportDataJSON()" class="p-2 bg-slate-900 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-lg text-xs transition" title="Export Vault JSON Backup">
+          <i class="fa-solid fa-download"></i>
+        </button>
+        <label class="p-2 bg-slate-900 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-lg text-xs cursor-pointer transition" title="Import Vault JSON Backup">
+          <i class="fa-solid fa-upload"></i>
+          <input type="file" id="importFileInput" onchange="importDataJSON(event)" accept=".json" class="hidden">
+        </label>
+        
+      </div>
+    </div>
+
+    <div id="documentGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <!-- Injected dynamically via JavaScript -->
+    </div>
+
+    <!-- Empty Vault State -->
+    <div id="emptyState" class="hidden bg-slate-800/40 border border-dashed border-slate-700/80 rounded-2xl p-12 text-center space-y-4 max-w-md mx-auto my-12">
+      <div class="h-16 w-16 bg-slate-800 rounded-2xl border border-slate-700 flex items-center justify-center text-slate-500 text-2xl mx-auto">
+        <i class="fa-solid fa-folder-closed"></i>
+      </div>
+      <div>
+        <h3 class="text-base font-bold text-slate-200">No Documents Found</h3>
+        <p class="text-xs text-slate-400 mt-1">Start by adding your marksheets, degrees, or identity certificates into your PaperTrack vault.</p>
+      </div>
+      <div class="pt-2 flex justify-center gap-3">
+        <button onclick="openModal('addDocModal')" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-xs font-bold transition">
+          <i class="fa-solid fa-plus text-xs mr-1"></i> Add Document
+        </button>
+        <button onclick="populateSampleData()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 px-3.5 py-2 rounded-lg text-xs font-semibold transition">
+          Load Demo Data
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <div id="quickDrawer" class="fixed inset-0 z-40 overflow-hidden hidden">
+    <div class="absolute inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity" onclick="toggleQuickDrawer()"></div>
+    <div class="fixed inset-y-0 right-0 max-w-full flex pl-10">
+      <div class="w-screen max-w-md bg-slate-900 border-l border-slate-800 shadow-2xl flex flex-col">
+        
+        <!-- Drawer Header -->
+        <div class="px-5 py-4 bg-slate-800/80 border-b border-slate-700 flex items-center justify-between">
+          <div class="flex items-center space-x-2.5">
+            <div class="h-8 w-8 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center justify-center text-sm">
+              <i class="fa-solid fa-bolt"></i>
+            </div>
+            <div>
+              <h2 class="font-bold text-sm text-white">Quick Form-Filling Panel</h2>
+              <p class="text-[11px] text-slate-400">1-Click Copy all institutional numbers</p>
+            </div>
+          </div>
+          <button onclick="toggleQuickDrawer()" class="text-slate-400 hover:text-white p-1 rounded-md">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+
+        <!-- Drawer Body -->
+        <div class="flex-grow p-5 overflow-y-auto space-y-4 custom-scrollbar">
+          <p class="text-xs text-slate-400 bg-slate-800/60 p-3 rounded-lg border border-slate-700/60 leading-relaxed">
+            <i class="fa-solid fa-circle-info text-indigo-400 mr-1"></i> Keep this panel open side-by-side while filling out online college, job, or internship applications.
+          </p>
+
+          <div id="quickDrawerContent" class="space-y-3">
+            <!-- Dynamically populated copy cards -->
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <div id="addDocModal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      
+      <!-- Modal Header -->
+      <div class="px-6 py-4 bg-slate-800/80 border-b border-slate-700/80 flex justify-between items-center">
+        <h3 class="font-bold text-base text-white flex items-center gap-2">
+          <i class="fa-solid fa-file-circle-plus text-indigo-400"></i> Index New Document / Marksheet
+        </h3>
+        <button onclick="closeModal('addDocModal')" class="text-slate-400 hover:text-slate-200">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Modal Form Body -->
+      <form id="docForm" onsubmit="saveDocument(event)" class="p-6 overflow-y-auto space-y-4 custom-scrollbar flex-grow">
+        <input type="hidden" id="docId">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Document Title <span class="text-rose-400">*</span></label>
+            <input type="text" id="docTitle" required placeholder="e.g. Higher Secondary Certificate (12th Board)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Category <span class="text-rose-400">*</span></label>
+            <select id="docCategory" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+              <option value="Secondary Education (10th)">Secondary Education (10th)</option>
+              <option value="Higher Secondary (12th)">Higher Secondary (12th)</option>
+              <option value="University / Degree">University / Degree</option>
+              <option value="Certifications">Certifications</option>
+              <option value="Identity & Official">Identity & Official</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Verification Status</label>
+            <select id="docStatus" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+              <option value="Verified">Verified & Active</option>
+              <option value="Pending Verification">Pending Verification</option>
+              <option value="Update Needed">Needs Update / Renewal</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Roll / Seat / Serial Number</label>
+            <input type="text" id="docRollNo" placeholder="e.g. M128490" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500 font-mono">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Registration / Enrollment Code</label>
+            <input type="text" id="docRegCode" placeholder="e.g. REG-2023-8841" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500 font-mono">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Board / University / Issuer</label>
+            <input type="text" id="docBoard" placeholder="e.g. MSBSHSE / Mumbai University" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Passing Year</label>
+              <input type="text" id="docYear" placeholder="2023" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Marks / CGPA</label>
+              <input type="text" id="docMarks" placeholder="e.g. 88.5% or 9.2 CGPA" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+            </div>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-300 mb-1">File Attachment (Optional PDF/Image simulation)</label>
+            <div class="flex items-center gap-3">
+              <input type="file" id="docFileInput" accept="image/*,.pdf" onchange="handleFileSelect(event)" class="text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-indigo-400 hover:file:bg-slate-700">
+              <input type="hidden" id="docFileData">
+              <input type="hidden" id="docFileName">
+            </div>
+            <p id="fileUploadNotice" class="text-[11px] text-slate-500 mt-1">Select a local image or PDF file to simulate upload into vault.</p>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Notes & Application Instructions</label>
+            <textarea id="docNotes" rows="2" placeholder="e.g. Keep 3 self-attested photocopies ready for physical verification." class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"></textarea>
+          </div>
+
+        </div>
+
+        <!-- Submit Footer -->
+        <div class="flex justify-end space-x-2 pt-4 border-t border-slate-800">
+          <button type="button" onclick="closeModal('addDocModal')" class="px-4 py-2 text-xs text-slate-400 hover:bg-slate-800 rounded-lg transition">Cancel</button>
+          <button type="submit" class="px-5 py-2 text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg shadow-lg shadow-indigo-600/30 transition">Save to Vault</button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <div id="viewDocModal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden flex flex-col max-h-[90vh]">
+      
+      <div class="px-6 py-4 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
+        <h3 id="viewTitle" class="font-bold text-base text-white">Document Details</h3>
+        <button onclick="closeModal('viewDocModal')" class="text-slate-400 hover:text-slate-200">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5 text-xs text-slate-300 custom-scrollbar">
+        
+        <!-- Status & Badge Header -->
+        <div class="flex justify-between items-center bg-slate-800/60 p-3 rounded-xl border border-slate-700/60">
+          <div>
+            <span id="viewCategory" class="px-2 py-0.5 text-[10px] uppercase font-bold rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">Category</span>
+            <p id="viewBoard" class="text-slate-400 text-xs mt-1">Board / University</p>
+          </div>
+          <span id="viewStatus" class="px-2.5 py-1 text-xs font-semibold rounded-md">Status</span>
+        </div>
+
+        <!-- Quick Copy Table Details -->
+        <div class="space-y-2">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Indexed Fields (1-Click Copy)</p>
+          
+          <div class="space-y-2 font-mono">
+            
+            <div class="flex items-center justify-between p-2.5 bg-slate-950 rounded-lg border border-slate-800">
+              <div>
+                <p class="text-[10px] text-slate-500 uppercase font-sans font-bold">Roll / Seat No</p>
+                <p id="viewRollNo" class="text-white font-semibold text-xs">--</p>
+              </div>
+              <button onclick="copyToClipboard(document.getElementById('viewRollNo').innerText, 'Roll Number')" class="px-2.5 py-1 bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 hover:bg-indigo-600 hover:text-white rounded text-[11px] transition">
+                <i class="fa-regular fa-copy"></i> Copy
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between p-2.5 bg-slate-950 rounded-lg border border-slate-800">
+              <div>
+                <p class="text-[10px] text-slate-500 uppercase font-sans font-bold">Registration / Enrollment Code</p>
+                <p id="viewRegCode" class="text-white font-semibold text-xs">--</p>
+              </div>
+              <button onclick="copyToClipboard(document.getElementById('viewRegCode').innerText, 'Registration Code')" class="px-2.5 py-1 bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 hover:bg-indigo-600 hover:text-white rounded text-[11px] transition">
+                <i class="fa-regular fa-copy"></i> Copy
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 font-sans">
+              <div class="p-2.5 bg-slate-950 rounded-lg border border-slate-800">
+                <p class="text-[10px] text-slate-500 uppercase font-bold">Passing Year</p>
+                <p id="viewYear" class="text-slate-200 font-semibold text-xs">--</p>
+              </div>
+              <div class="p-2.5 bg-slate-950 rounded-lg border border-slate-800">
+                <p class="text-[10px] text-slate-500 uppercase font-bold">Marks / CGPA</p>
+                <p id="viewMarks" class="text-slate-200 font-semibold text-xs">--</p>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Notes -->
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Notes</p>
+          <p id="viewNotes" class="bg-slate-800/40 p-3 rounded-lg border border-slate-800 text-slate-300 leading-relaxed italic">No specific notes attached.</p>
+        </div>
+
+        <!-- File Preview Area -->
+        <div id="filePreviewContainer" class="hidden space-y-2">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">File Preview</p>
+          <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 flex items-center justify-between">
+            <div class="flex items-center space-x-2 truncate">
+              <i class="fa-solid fa-file-pdf text-rose-400 text-lg"></i>
+              <span id="previewFileName" class="truncate font-mono text-xs">file.pdf</span>
+            </div>
+            <a id="previewFileLink" href="#" target="_blank" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-indigo-400 text-xs rounded border border-slate-700">Open</a>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Action Footer -->
+      <div class="px-6 py-3.5 bg-slate-800/80 border-t border-slate-700 flex justify-between items-center">
+        <button id="viewDeleteBtn" class="text-rose-400 hover:text-rose-300 text-xs font-semibold flex items-center gap-1">
+          <i class="fa-solid fa-trash"></i> Delete
+        </button>
+        <div class="flex gap-2">
+          <button id="viewEditBtn" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg text-xs font-semibold transition">Edit</button>
+          <button onclick="closeModal('viewDocModal')" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition">Close</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <footer class="bg-slate-950 border-t border-slate-800 py-6 mt-12 text-slate-500 text-xs text-center">
+    <div class="max-w-7xl mx-auto px-4 space-y-2">
+      <p class="flex items-center justify-center gap-2">
+        <i class="fa-solid fa-shield-halved text-indigo-400"></i> PaperTrack Secure Local Storage — All document metadata stays on your browser.
+      </p>
+      <p>&copy; 2026 PaperTrack Institutional Vault System.</p>
+    </div>
+  </footer>
+
+  <script>
+    // LocalStorage Key
+    const STORAGE_KEY = "papertrack_vault_documents";
+
+    // Application State
+    let vaultDocuments = [];
+
+    // Realistic Sample Institutional Data
+    const SAMPLE_DATA = [
+      {
+        id: "doc-1",
+        title: "Secondary School Certificate (10th Board)",
+        category: "Secondary Education (10th)",
+        status: "Verified",
+        rollNo: "B209144",
+        regCode: "10-2018-88219",
+        board: "MSBSHSE Pune Board",
+        year: "2018",
+        marks: "91.20%",
+        notes: "Original certificate kept in physical binder. Required for date of birth proof.",
+        fileName: "10th_Passing_Certificate.pdf"
+      },
+      {
+        id: "doc-2",
+        title: "Higher Secondary Certificate (12th Science)",
+        category: "Higher Secondary (12th)",
+        status: "Verified",
+        rollNo: "M082391",
+        regCode: "12-2020-55102",
+        board: "Maharashtra State Board",
+        year: "2020",
+        marks: "87.50%",
+        notes: "Physics, Chemistry, Maths & CS stream.",
+        fileName: "12th_Marksheet_Final.pdf"
+      },
+      {
+        id: "doc-3",
+        title: "B.Tech Computer Science Semester VI Marksheet",
+        category: "University / Degree",
+        status: "Verified",
+        rollNo: "2020BTECS00042",
+        regCode: "EN20119842",
+        board: "Mumbai University",
+        year: "2023",
+        marks: "9.45 CGPA",
+        notes: "Provisional marksheet downloaded from student portal.",
+        fileName: "Sem6_Marksheet.pdf"
+      },
+      {
+        id: "doc-4",
+        title: "AWS Certified Solutions Architect",
+        category: "Certifications",
+        status: "Verified",
+        rollNo: "AWS-PSA-993812",
+        regCode: "VER-AWS-2024-X1",
+        board: "Amazon Web Services",
+        year: "2024",
+        marks: "840/1000",
+        notes: "Valid through 2027.",
+        fileName: "AWS_Certificate.pdf"
+      },
+      {
+        id: "doc-5",
+        title: "Aadhaar / National Identity Card",
+        category: "Identity & Official",
+        status: "Pending Verification",
+        rollNo: "XXXX-XXXX-8821",
+        regCode: "UIDAI-IN-2021",
+        board: "UIDAI Government of India",
+        year: "2021",
+        marks: "N/A",
+        notes: "Primary identity document.",
+        fileName: ""
+      }
+    ];
+
+    // Initialization on DOM Load
+    document.addEventListener("DOMContentLoaded", () => {
+      loadVaultData();
+      renderVault();
+    });
+
+    function loadVaultData() {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        try {
+          vaultDocuments = JSON.parse(stored);
+        } catch (e) {
+          console.error("Failed to parse vault data", e);
+          vaultDocuments = [];
+        }
+      } else {
+        vaultDocuments = [];
+      }
+    }
+
+    function saveVaultData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(vaultDocuments));
+      renderVault();
+    }
+
+    function populateSampleData() {
+      if (confirm("Load realistic institutional sample documents into your PaperTrack vault?")) {
+        vaultDocuments = [...SAMPLE_DATA];
+        saveVaultData();
+        showToast("Demo documents added to vault!", "success");
+      }
+    }
+
+    function renderVault() {
+      const grid = document.getElementById("documentGrid");
+      const emptyState = document.getElementById("emptyState");
+      const searchVal = document.getElementById("searchInput").value.toLowerCase();
+      const catVal = document.getElementById("filterCategory").value;
+      const statusVal = document.getElementById("filterStatus").value;
+
+      // Filter Logic
+      const filtered = vaultDocuments.filter(doc => {
+        const matchesSearch = 
+          (doc.title && doc.title.toLowerCase().includes(searchVal)) ||
+          (doc.rollNo && doc.rollNo.toLowerCase().includes(searchVal)) ||
+          (doc.regCode && doc.regCode.toLowerCase().includes(searchVal)) ||
+          (doc.board && doc.board.toLowerCase().includes(searchVal));
+
+        const matchesCat = (catVal === "ALL" || doc.category === catVal);
+        const matchesStatus = (statusVal === "ALL" || doc.status === statusVal);
+
+        return matchesSearch && matchesCat && matchesStatus;
+      });
+
+      grid.innerHTML = "";
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove("hidden");
+      } else {
+        emptyState.classList.add("hidden");
+        filtered.forEach(doc => {
+          grid.appendChild(createDocumentCard(doc));
+        });
+      }
+
+      updateStatistics();
+      renderQuickDrawerContent();
+    }
+
+    function applyFilters() {
+      renderVault();
+    }
+
+    function createDocumentCard(doc) {
+      const card = document.createElement("div");
+      card.className = "doc-card bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4 flex flex-col justify-between space-y-4 shadow-sm hover:border-slate-600";
+
+      let statusBadge = "bg-slate-700/50 text-slate-300 border-slate-600";
+      if (doc.status === "Verified") statusBadge = "bg-emerald-500/10 text-emerald-400 border-emerald-500/20";
+      else if (doc.status === "Pending Verification") statusBadge = "bg-amber-500/10 text-amber-400 border-amber-500/20";
+      else if (doc.status === "Update Needed") statusBadge = "bg-rose-500/10 text-rose-400 border-rose-500/20";
+
+      card.innerHTML = `
+        <div class="space-y-3">
+          <!-- Top Tag & Status -->
+          <div class="flex items-start justify-between gap-2">
+            <span class="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 truncate max-w-[170px]">
+              ${doc.category || 'Document'}
+            </span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded border ${statusBadge} shrink-0">
+              ${doc.status}
+            </span>
+          </div>
+
+          <!-- Title & Issuer -->
+          <div>
+            <h3 class="font-bold text-sm text-white leading-snug hover:text-indigo-300 transition cursor-pointer" onclick="openViewModal('${doc.id}')">
+              ${doc.title}
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5 flex items-center gap-1">
+              <i class="fa-solid fa-building-columns text-[10px] text-slate-500"></i> ${doc.board || 'Issuer not specified'}
+            </p>
+          </div>
+
+          <!-- Quick Copy Numbers Box -->
+          <div class="bg-slate-950/80 rounded-xl p-3 space-y-2 border border-slate-800/80 font-mono text-xs">
+            
+            <div class="flex justify-between items-center">
+              <span class="text-[10px] uppercase font-sans font-bold text-slate-500">Roll No:</span>
+              <div class="flex items-center gap-1.5">
+                <span class="text-slate-200 font-semibold">${doc.rollNo || 'N/A'}</span>
+                ${doc.rollNo ? `<button onclick="copyToClipboard('${doc.rollNo}', 'Roll Number')" class="text-slate-400 hover:text-indigo-400 text-xs px-1"><i class="fa-regular fa-copy"></i></button>` : ''}
+              </div>
+            </div>
+
+            <div class="flex justify-between items-center border-t border-slate-800/60 pt-1.5">
+              <span class="text-[10px] uppercase font-sans font-bold text-slate-500">Reg Code:</span>
+              <div class="flex items-center gap-1.5">
+                <span class="text-slate-200 font-semibold truncate max-w-[130px]">${doc.regCode || 'N/A'}</span>
+                ${doc.regCode ? `<button onclick="copyToClipboard('${doc.regCode}', 'Registration Code')" class="text-slate-400 hover:text-indigo-400 text-xs px-1"><i class="fa-regular fa-copy"></i></button>` : ''}
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Footer Metadata & View -->
+        <div class="pt-2 border-t border-slate-700/60 flex items-center justify-between text-xs text-slate-400">
+          <div class="flex items-center gap-3">
+            <span><i class="fa-regular fa-calendar text-slate-500"></i> ${doc.year || 'N/A'}</span>
+            <span><i class="fa-solid fa-award text-slate-500"></i> ${doc.marks || 'N/A'}</span>
+          </div>
+          <button onclick="openViewModal('${doc.id}')" class="text-indigo-400 hover:text-indigo-300 font-semibold flex items-center gap-1">
+            Details <i class="fa-solid fa-arrow-right text-[10px]"></i>
+          </button>
+        </div>
+      `;
+
+      return card;
+    }
+
+    function updateStatistics() {
+      const total = vaultDocuments.length;
+      const verified = vaultDocuments.filter(d => d.status === 'Verified').length;
+      const pending = vaultDocuments.filter(d => d.status === 'Pending Verification').length;
+      const needsUpdate = vaultDocuments.filter(d => d.status === 'Update Needed').length;
+
+      const categories = new Set(vaultDocuments.map(d => d.category)).size;
+
+      document.getElementById("statTotalDocs").innerText = total;
+      document.getElementById("statVerifiedDocs").innerText = verified;
+      document.getElementById("statPendingDocs").innerText = pending;
+      document.getElementById("statUpdateDocs").innerText = needsUpdate;
+      document.getElementById("statCategoriesCount").innerText = categories;
+
+      // Readiness Percentage Calculation
+      const readiness = total > 0 ? Math.round((verified / total) * 100) : 0;
+      document.getElementById("readinessPercentage").innerText = `${readiness}%`;
+      document.getElementById("readinessBar").style.width = `${readiness}%`;
+
+      const sub = document.getElementById("readinessSub");
+      if (readiness === 100 && total > 0) {
+        sub.innerText = "Vault 100% verified & ready for submission!";
+        sub.className = "text-[11px] text-emerald-400 font-medium";
+      } else if (readiness >= 50) {
+        sub.innerText = "Good readiness. Verify pending marksheets.";
+        sub.className = "text-[11px] text-indigo-400";
+      } else {
+        sub.innerText = "Upload & verify key institutional marksheets.";
+        sub.className = "text-[11px] text-slate-400";
+      }
+    }
+
+    function renderQuickDrawerContent() {
+      const container = document.getElementById("quickDrawerContent");
+      container.innerHTML = "";
+
+      if (vaultDocuments.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-500 text-center py-8">No documents indexed yet.</p>`;
+        return;
+      }
+
+      vaultDocuments.forEach(doc => {
+        const item = document.createElement("div");
+        item.className = "bg-slate-950 p-3.5 rounded-xl border border-slate-800 space-y-2.5";
+
+        item.innerHTML = `
+          <div class="flex justify-between items-center">
+            <h4 class="font-bold text-xs text-slate-200">${doc.title}</h4>
+            <span class="text-[9px] uppercase font-bold text-indigo-400 bg-indigo-500/10 px-1.5 py-0.5 rounded">${doc.category}</span>
+          </div>
+
+          <div class="space-y-1.5 font-mono text-xs">
+            ${doc.rollNo ? `
+              <div class="flex justify-between items-center bg-slate-900 px-2.5 py-1.5 rounded border border-slate-800">
+                <span class="text-[10px] text-slate-500 font-sans uppercase font-bold">Roll: ${doc.rollNo}</span>
+                <button onclick="copyToClipboard('${doc.rollNo}', 'Roll Number')" class="text-indigo-400 hover:text-white text-xs">
+                  <i class="fa-regular fa-copy"></i> Copy
+                </button>
+              </div>
+            ` : ''}
+
+            ${doc.regCode ? `
+              <div class="flex justify-between items-center bg-slate-900 px-2.5 py-1.5 rounded border border-slate-800">
+                <span class="text-[10px] text-slate-500 font-sans uppercase font-bold">Reg: ${doc.regCode}</span>
+                <button onclick="copyToClipboard('${doc.regCode}', 'Registration Code')" class="text-indigo-400 hover:text-white text-xs">
+                  <i class="fa-regular fa-copy"></i> Copy
+                </button>
+              </div>
+            ` : ''}
+
+            ${doc.board ? `
+              <div class="flex justify-between items-center bg-slate-900 px-2.5 py-1.5 rounded border border-slate-800">
+                <span class="text-[10px] text-slate-500 font-sans uppercase font-bold">Board: ${doc.board}</span>
+                <button onclick="copyToClipboard('${doc.board}', 'Board Name')" class="text-indigo-400 hover:text-white text-xs">
+                  <i class="fa-regular fa-copy"></i> Copy
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+
+        container.appendChild(item);
+      });
+    }
+
+    function copyToClipboard(text, label) {
+      if (!text || text === "N/A" || text === "--") return;
+
+      // Fallback for iFrame environment
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      document.body.appendChild(textarea);
+      textarea.select();
+      
+      try {
+        document.execCommand('copy');
+        showToast(`Copied ${label}: "${text}"`, "success");
+      } catch (err) {
+        showToast("Failed to copy to clipboard", "error");
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove("hidden");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add("hidden");
+      if (id === 'addDocModal') {
+        document.getElementById('docForm').reset();
+        document.getElementById('docId').value = "";
+      }
+    }
+
+    function toggleQuickDrawer() {
+      const drawer = document.getElementById("quickDrawer");
+      drawer.classList.toggle("hidden");
+    }
+
+    function handleFileSelect(event) {
+      const file = event.target.files[0];
+      if (file) {
+        document.getElementById("docFileName").value = file.name;
+        document.getElementById("fileUploadNotice").innerText = `Attached: ${file.name}`;
+      }
+    }
+
+    function saveDocument(e) {
+      e.preventDefault();
+
+      const docId = document.getElementById("docId").value;
+      const title = document.getElementById("docTitle").value;
+      const category = document.getElementById("docCategory").value;
+      const status = document.getElementById("docStatus").value;
+      const rollNo = document.getElementById("docRollNo").value;
+      const regCode = document.getElementById("docRegCode").value;
+      const board = document.getElementById("docBoard").value;
+      const year = document.getElementById("docYear").value;
+      const marks = document.getElementById("docMarks").value;
+      const notes = document.getElementById("docNotes").value;
+      const fileName = document.getElementById("docFileName").value;
+
+      if (docId) {
+        // Edit existing
+        const index = vaultDocuments.findIndex(d => d.id === docId);
+        if (index !== -1) {
+          vaultDocuments[index] = {
+            ...vaultDocuments[index],
+            title, category, status, rollNo, regCode, board, year, marks, notes,
+            fileName: fileName || vaultDocuments[index].fileName
+          };
+          showToast("Document details updated!", "success");
+        }
+      } else {
+        // Create new
+        const newDoc = {
+          id: "doc-" + Date.now(),
+          title, category, status, rollNo, regCode, board, year, marks, notes, fileName
+        };
+        vaultDocuments.unshift(newDoc);
+        showToast("New document indexed successfully!", "success");
+      }
+
+      saveVaultData();
+      closeModal("addDocModal");
+    }
+
+    function openViewModal(id) {
+      const doc = vaultDocuments.find(d => d.id === id);
+      if (!doc) return;
+
+      document.getElementById("viewTitle").innerText = doc.title;
+      document.getElementById("viewCategory").innerText = doc.category;
+      document.getElementById("viewBoard").innerText = doc.board || "Not Specified";
+      document.getElementById("viewRollNo").innerText = doc.rollNo || "--";
+      document.getElementById("viewRegCode").innerText = doc.regCode || "--";
+      document.getElementById("viewYear").innerText = doc.year || "--";
+      document.getElementById("viewMarks").innerText = doc.marks || "--";
+      document.getElementById("viewNotes").innerText = doc.notes || "No extra notes provided.";
+
+      // Status Badge Styling
+      const statusElem = document.getElementById("viewStatus");
+      statusElem.innerText = doc.status;
+      if (doc.status === "Verified") statusElem.className = "px-2.5 py-1 text-xs font-semibold rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+      else if (doc.status === "Pending Verification") statusElem.className = "px-2.5 py-1 text-xs font-semibold rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20";
+      else statusElem.className = "px-2.5 py-1 text-xs font-semibold rounded-md bg-rose-500/10 text-rose-400 border border-rose-500/20";
+
+      // File attachment preview
+      const filePreview = document.getElementById("filePreviewContainer");
+      if (doc.fileName) {
+        filePreview.classList.remove("hidden");
+        document.getElementById("previewFileName").innerText = doc.fileName;
+      } else {
+        filePreview.classList.add("hidden");
+      }
+
+      // Actions Setup
+      document.getElementById("viewEditBtn").onclick = () => {
+        closeModal("viewDocModal");
+        editDocument(doc.id);
+      };
+
+      document.getElementById("viewDeleteBtn").onclick = () => {
+        if (confirm(`Delete "${doc.title}" from vault?`)) {
+          vaultDocuments = vaultDocuments.filter(d => d.id !== doc.id);
+          saveVaultData();
+          closeModal("viewDocModal");
+          showToast("Document deleted", "info");
+        }
+      };
+
+      openModal("viewDocModal");
+    }
+
+    function editDocument(id) {
+      const doc = vaultDocuments.find(d => d.id === id);
+      if (!doc) return;
+
+      document.getElementById("docId").value = doc.id;
+      document.getElementById("docTitle").value = doc.title;
+      document.getElementById("docCategory").value = doc.category;
+      document.getElementById("docStatus").value = doc.status;
+      document.getElementById("docRollNo").value = doc.rollNo || "";
+      document.getElementById("docRegCode").value = doc.regCode || "";
+      document.getElementById("docBoard").value = doc.board || "";
+      document.getElementById("docYear").value = doc.year || "";
+      document.getElementById("docMarks").value = doc.marks || "";
+      document.getElementById("docNotes").value = doc.notes || "";
+
+      openModal("addDocModal");
+    }
+
+    function exportDataJSON() {
+      if (vaultDocuments.length === 0) {
+        showToast("No data to export", "error");
+        return;
+      }
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(vaultDocuments, null, 2));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `PaperTrack_Vault_Backup_${new Date().toISOString().slice(0,10)}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+      showToast("Vault backup downloaded!", "success");
+    }
+
+    function importDataJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (Array.isArray(imported)) {
+            vaultDocuments = imported;
+            saveVaultData();
+            showToast("Vault restored from backup!", "success");
+          } else {
+            showToast("Invalid JSON backup structure", "error");
+          }
+        } catch (err) {
+          showToast("Failed to parse JSON file", "error");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toastContainer");
+      const toast = document.createElement("div");
+      
+      let bg = "bg-slate-800 border-slate-700 text-slate-200";
+      let icon = "fa-circle-info text-indigo-400";
+
+      if (type === "success") {
+        bg = "bg-slate-900 border-emerald-500/40 text-emerald-300";
+        icon = "fa-circle-check text-emerald-400";
+      } else if (type === "error") {
+        bg = "bg-slate-900 border-rose-500/40 text-rose-300";
+        icon = "fa-circle-exclamation text-rose-400";
+      }
+
+      toast.className = `toast-enter pointer-events-auto flex items-center space-x-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold ${bg}`;
+      toast.innerHTML = `<i class="fa-solid ${icon} text-sm"></i> <span>${message}</span>`;
+
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transition = "opacity 0.3s ease";
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
