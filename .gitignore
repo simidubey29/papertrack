@@ -6,7 +6,7 @@ venv/
 .venv/
 env/
 .env
-
+backend/.env
 # Byte-compiled / optimized / DLL files
 *.so
 
